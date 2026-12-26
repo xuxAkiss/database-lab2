@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>新豆瓣 · 影视图书评分与兴趣社区</title>
+  <link rel="stylesheet" href="/static/style.css?v=20261226" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand" onclick="switchTab('works')">
+        <span class="brand-logo">豆</span>
+        <div>
+          <div class="brand-name">新豆瓣</div>
+          <div class="brand-sub">基于 PostgreSQL 16 的影视图书社区</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" id="navTabs">
+        <button class="nav-btn active" data-tab="works">作品库与检索</button>
+        <button class="nav-btn" data-tab="leaderboard">高分榜单</button>
+        <button class="nav-btn" data-tab="doulists">片单 / 书单</button>
+        <button class="nav-btn" data-tab="community">社区与动态</button>
+        <button class="nav-btn" data-tab="profile">我的主页</button>
+      </nav>
+
+      <div class="auth-status" id="authStatus"></div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- 1. 作品库与检索 -->
+    <section id="tab-works" class="tab-panel active">
+      <div class="toolbar card">
+        <div class="search-row">
+          <input type="text" id="searchInput" placeholder="搜索作品名称、原名或导演/作者关键词（pg_trgm 模糊检索）..." />
+          <select id="typeFilter">
+            <option value="">全部品类</option>
+            <option value="movie">电影</option>
+            <option value="book">图书</option>
+          </select>
+          <select id="sortSelect">
+            <option value="rating">按本站均分</option>
+            <option value="popular">按评分人数</option>
+            <option value="year">按发行年份</option>
+          </select>
+          <button class="btn primary" onclick="loadWorks()">搜索</button>
+          <button class="btn ghost" onclick="resetFilters()">重置</button>
+        </div>
+        <div class="tag-bar" id="tagBar"></div>
+      </div>
+
+      <div class="section-meta">
+        <span id="worksCountText">加载中...</span>
+      </div>
+      <div id="worksGrid" class="works-grid"></div>
+    </section>
+
+    <!-- 2. 高分榜单 -->
+    <section id="tab-leaderboard" class="tab-panel">
+      <div class="card toolbar-inline">
+        <h2>高分榜单（实时统计）</h2>
+        <div class="filter-pills">
+          <button class="pill active" onclick="loadLeaderboard('', this)">全部作品</button>
+          <button class="pill" onclick="loadLeaderboard('movie', this)">电影榜</button>
+          <button class="pill" onclick="loadLeaderboard('book', this)">图书榜</button>
+        </div>
+      </div>
+      <div id="leaderboardList" class="leaderboard-list"></div>
+    </section>
+
+    <!-- 3. 片单 / 书单 -->
+    <section id="tab-doulists" class="tab-panel">
+      <div class="grid-two-col">
+        <div>
+          <div class="card">
+            <h3>新建片单 / 书单</h3>
+            <form id="createDoulistForm" class="stack-form">
+              <input type="text" id="doulistTitle" placeholder="片单/书单名称（如：周末必看经典）" required />
+              <textarea id="doulistDesc" rows="2" placeholder="简介与收录主题说明..."></textarea>
+              <button type="submit" class="btn primary">创建列表</button>
+            </form>
+          </div>
+          <div class="card mt-16">
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+              <h3 style="margin:0">社区片单 / 书单</h3>
+              <div class="filter-pills" id="doulistFilterPills">
+                <button class="pill small-pill active" data-filter="all" onclick="setDoulistFilter('all', this)">全部</button>
+                <button class="pill small-pill" data-filter="others" onclick="setDoulistFilter('others', this)">其他用户</button>
+                <button class="pill small-pill" data-filter="mine" onclick="setDoulistFilter('mine', this)">我创建的</button>
+              </div>
+            </div>
+            <div id="doulistsList" class="doulists-list scroll-list-compact"></div>
+          </div>
+        </div>
+        <div class="card" id="doulistDetailPanel">
+          <p class="muted">点击左侧任意片单/书单查看收录作品与推荐语</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 社区与动态 -->
+    <section id="tab-community" class="tab-panel">
+      <div class="grid-two-col">
+        <div class="card">
+          <div class="row-between">
+            <h3>关注用户的最新动态</h3>
+            <button class="btn small ghost" onclick="loadFeed()">刷新</button>
+          </div>
+          <div id="feedList" class="feed-list"></div>
+        </div>
+        <div class="card">
+          <div class="row-between">
+            <h3>发现社区用户</h3>
+            <input type="text" id="userSearchInput" class="compact-input" placeholder="搜索昵称/用户名" oninput="loadUsers()" />
+          </div>
+          <div id="usersList" class="users-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 我的主页 -->
+    <section id="tab-profile" class="tab-panel">
+      <div id="guestAuthBox" class="auth-grid">
+        <div class="card">
+          <h3>登录新豆瓣</h3>
+          <form id="loginForm" class="stack-form">
+            <label>用户名<input type="text" id="loginUsername" required placeholder="输入用户名" /></label>
+            <label>密码<input type="password" id="loginPassword" required placeholder="输入密码" /></label>
+            <button type="submit" class="btn primary">登录</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3>注册新账号</h3>
+          <form id="registerForm" class="stack-form">
+            <label>用户名（唯一，至少2位）<input type="text" id="regUsername" required placeholder="例如: alice" /></label>
+            <label>昵称<input type="text" id="regNickname" required placeholder="例如: 爱看电影的小明" /></label>
+            <label>密码（至少4位）<input type="password" id="regPassword" required placeholder="输入密码" /></label>
+            <label>个人签名（可选）<input type="text" id="regBio" placeholder="一句话介绍你的观影阅读偏好" /></label>
+            <button type="submit" class="btn primary">注册并登录</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="loggedProfileBox" class="hidden"></div>
+    </section>
+  </main>
+
+  <!-- 作品详情弹窗 -->
+  <div id="workModal" class="modal hidden" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeWorkModal()">✕</button>
+      <div id="workModalBody"></div>
+    </div>
+  </div>
+
+  <!-- 用户主页与片单弹窗 -->
+  <div id="userModal" class="modal hidden" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeUserModal()">✕</button>
+      <div id="userModalBody"></div>
+    </div>
+  </div>
+
+  <!-- 关注 / 粉丝可滑动列表弹窗 -->
+  <div id="followModal" class="modal hidden" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-card modal-card-narrow">
+      <button class="modal-close" onclick="closeFollowModal()">✕</button>
+      <div id="followModalBody"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=20261226"></script>
+</body>
+</html>
